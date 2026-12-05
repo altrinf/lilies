@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lily Point-Lines</title>
 <style>
-  html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:system-ui,sans-serif}
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:system-ui,sans-serif;user-select:none}
   canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
   #startBtn{
     position:fixed;inset:0;z-index:20;border:none;cursor:pointer;
@@ -15,10 +15,90 @@
   }
   #startBtn:hover{color:#fff;text-shadow:0 0 24px #ff7aa8}
   #startBtn.hide{opacity:0;visibility:hidden;pointer-events:none}
+
+  /* Unobtrusive corner audio controls */
+  #audioBar{
+    position:fixed;top:16px;right:16px;z-index:15;
+    display:flex;align-items:center;gap:8px;
+    opacity:0;visibility:hidden;pointer-events:none;
+    transition:opacity .6s ease, visibility .6s ease;
+  }
+  #audioBar.visible{opacity:1;visibility:visible;pointer-events:auto}
+  .audio-btn{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:8px 12px;border-radius:999px;
+    border:1px solid rgba(255,214,231,0.22);
+    background:rgba(12,6,10,0.62);
+    backdrop-filter:blur(8px);
+    color:#ffd6e7;font-size:12px;letter-spacing:.06em;
+    cursor:pointer;transition:background .2s ease, border-color .2s ease, color .2s ease, transform .15s ease;
+  }
+  .audio-btn:hover{
+    background:rgba(255,122,168,0.18);
+    border-color:rgba(255,214,231,0.48);
+    color:#fff;
+  }
+  .audio-btn:active{transform:scale(0.97)}
+  .audio-btn svg{width:14px;height:14px;fill:currentColor;flex-shrink:0}
+  #audioFileInput{display:none}
+  #audioStatus{
+    max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    font-size:11px;color:rgba(255,214,231,0.68);
+    padding:0 4px;
+  }
+
+  /* Subtle drag-and-drop overlay when dragging an audio file */
+  #dropOverlay{
+    position:fixed;inset:14px;z-index:30;border-radius:20px;
+    border:2px dashed rgba(255,166,198,0.65);
+    background:rgba(16,6,12,0.78);
+    backdrop-filter:blur(10px);
+    display:flex;align-items:center;justify-content:center;
+    color:#ffe3ee;font-size:clamp(16px,2.5vw,24px);letter-spacing:.08em;
+    opacity:0;visibility:hidden;pointer-events:none;
+    transition:opacity .2s ease, visibility .2s ease;
+  }
+  #dropOverlay.active{opacity:1;visibility:visible}
+
+  /* Non-blocking toast message box (replaces alert()) */
+  #msgToast{
+    position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(12px);
+    z-index:35;padding:9px 16px;border-radius:999px;
+    background:rgba(18,8,14,0.85);border:1px solid rgba(255,214,231,0.25);
+    color:#ffd6e7;font-size:12px;letter-spacing:.04em;
+    opacity:0;visibility:hidden;pointer-events:none;
+    transition:opacity .25s ease, transform .25s ease, visibility .25s ease;
+  }
+  #msgToast.show{opacity:1;visibility:visible;transform:translateX(-50%) translateY(0)}
 </style>
 </head>
 <body>
 <button id="startBtn">klikoje</button>
+<audio id="bgm" src="Lana Del Rey - Say Yes To Heaven (Lyrics).mp3" loop preload="auto"></audio>
+
+<div id="audioBar" aria-label="Audio controls">
+  <button id="muteBtn" class="audio-btn" type="button" title="Toggle sound">
+    <svg id="iconSoundOn" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 10v4h4l5 5V5L7 10H3zm13.5 2c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+    </svg>
+    <svg id="iconSoundOff" viewBox="0 0 24 24" style="display:none" aria-hidden="true">
+      <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
+    </svg>
+    <span id="muteLabel">Sound On</span>
+  </button>
+  <button id="loadAudioBtn" class="audio-btn" type="button" title="Select MP3 once if opened outside the MP3 folder">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z"/>
+    </svg>
+    <span>Select MP3</span>
+  </button>
+  <span id="audioStatus" title="Lana Del Rey - Say Yes To Heaven (Lyrics).mp3">Say Yes To Heaven</span>
+  <input id="audioFileInput" type="file" accept="audio/*">
+</div>
+
+<div id="dropOverlay">Drop "Lana Del Rey - Say Yes To Heaven (Lyrics).mp3" to save permanently</div>
+<div id="msgToast" role="status" aria-live="polite"></div>
+
 <canvas id="gl"></canvas>
 <script>
 
@@ -316,7 +396,277 @@ addEventListener('resize', resize); resize();
 const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
 addEventListener('pointermove', e => { mouse.tx = e.clientX / W * 2 - 1; mouse.ty = e.clientY / H * 2 - 1; });
 let paused = false, t = 0, last = performance.now();
-addEventListener('keydown', e => { if (e.key === ' ') { paused = !paused; e.preventDefault(); } });
+
+/* ============================================================================
+   PERMANENT TRACK AUDIO ENGINE:
+   - Plays "Lana Del Rey - Say Yes To Heaven (Lyrics).mp3" via <audio id="bgm">.
+   - Automatically uses the relative MP3 file in the same folder first.
+   - If the HTML is opened standalone from another directory where the relative
+     MP3 cannot be reached, falls back to a saved copy in IndexedDB so once
+     selected or dropped, the exact song plays automatically every time.
+   ============================================================================ */
+const DEFAULT_TRACK_FILENAME = 'Lana Del Rey - Say Yes To Heaven (Lyrics).mp3';
+const DEFAULT_TRACK_TITLE = 'Lana Del Rey - Say Yes To Heaven';
+
+const bgm = document.getElementById('bgm');
+const audioBar = document.getElementById('audioBar');
+const muteBtn = document.getElementById('muteBtn');
+const muteLabel = document.getElementById('muteLabel');
+const iconSoundOn = document.getElementById('iconSoundOn');
+const iconSoundOff = document.getElementById('iconSoundOff');
+const loadAudioBtn = document.getElementById('loadAudioBtn');
+const audioFileInput = document.getElementById('audioFileInput');
+const audioStatus = document.getElementById('audioStatus');
+const dropOverlay = document.getElementById('dropOverlay');
+const msgToast = document.getElementById('msgToast');
+
+let toastTimer = null;
+function showMessage(text) {
+  if (!msgToast) return;
+  msgToast.textContent = text;
+  msgToast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => msgToast.classList.remove('show'), 4200);
+}
+
+// IndexedDB helper to remember the exact MP3 across sessions when opened standalone
+const TrackStore = (() => {
+  const DB_NAME = 'LilyPermanentAudioDB';
+  const STORE_NAME = 'tracks';
+  const KEY = 'say_yes_to_heaven_mp3';
+
+  function openDb() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) {
+          db.createObjectStore(STORE_NAME);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function save(file) {
+    try {
+      const db = await openDb();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put({ blob: file, name: file.name }, KEY);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function load() {
+    try {
+      const db = await openDb();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const req = tx.objectStore(STORE_NAME).get(KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    } catch (_) {
+      return null;
+    }
+  }
+
+  return { save, load };
+})();
+
+const AudioEngine = (() => {
+  let muted = false;
+  let savedObjectUrl = null;
+  let relativeFailed = false;
+  let usingSavedBlob = false;
+
+  bgm.loop = true;
+  bgm.volume = 0.9;
+
+  function setStatus(label, fullTitle) {
+    audioStatus.textContent = label;
+    audioStatus.title = fullTitle || label;
+  }
+
+  function updateMuteUi() {
+    iconSoundOn.style.display = muted ? 'none' : 'block';
+    iconSoundOff.style.display = muted ? 'block' : 'none';
+    muteLabel.textContent = muted ? 'Muted' : 'Sound On';
+  }
+
+  async function applySavedTrackIfAvailable(autoPlay) {
+    const record = await TrackStore.load();
+    if (!record || !record.blob) return false;
+    try {
+      if (savedObjectUrl) URL.revokeObjectURL(savedObjectUrl);
+      savedObjectUrl = URL.createObjectURL(record.blob);
+      usingSavedBlob = true;
+      bgm.src = savedObjectUrl;
+      bgm.loop = true;
+      bgm.muted = muted;
+      const displayName = (record.name || DEFAULT_TRACK_TITLE).replace(/\.[^/.]+$/, '');
+      setStatus(displayName, record.name || DEFAULT_TRACK_FILENAME);
+      if (autoPlay && !paused) {
+        await bgm.play();
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // Pre-check if a saved copy is already stored in case the relative file is missing
+  bgm.addEventListener('error', async () => {
+    if (usingSavedBlob) return;
+    relativeFailed = true;
+    const restored = await applySavedTrackIfAvailable(started && !paused);
+    if (!restored) {
+      setStatus('Missing MP3', `Place "${DEFAULT_TRACK_FILENAME}" next to this HTML file or click Select MP3`);
+      if (started) {
+        showMessage(`Place "${DEFAULT_TRACK_FILENAME}" in this folder or click Select MP3 once`);
+      }
+    }
+  });
+
+  async function startOnUserGesture() {
+    bgm.muted = muted;
+    bgm.loop = true;
+    setStatus('Say Yes To Heaven', DEFAULT_TRACK_FILENAME);
+    updateMuteUi();
+
+    if (relativeFailed) {
+      const restored = await applySavedTrackIfAvailable(true);
+      if (!restored) {
+        showMessage(`Place "${DEFAULT_TRACK_FILENAME}" in the same folder or click Select MP3 once`);
+      }
+      return;
+    }
+
+    try {
+      if (!paused) {
+        await bgm.play();
+      }
+    } catch (_) {
+      // If the relative MP3 is not alongside the HTML, fall back to saved IndexedDB copy
+      const restored = await applySavedTrackIfAvailable(true);
+      if (!restored) {
+        setStatus('Select MP3', `Place "${DEFAULT_TRACK_FILENAME}" in the same folder or click Select MP3`);
+        showMessage(`Place "${DEFAULT_TRACK_FILENAME}" in this folder or click Select MP3 once`);
+      }
+    }
+  }
+
+  async function saveAndPlayFile(file) {
+    if (!file) return;
+    if (!file.type.startsWith('audio/') && !/\.(mp3|wav|ogg|m4a|flac|aac|webm)$/i.test(file.name)) {
+      showMessage('Please choose or drop the MP3 audio file');
+      return;
+    }
+    try {
+      if (savedObjectUrl) URL.revokeObjectURL(savedObjectUrl);
+      savedObjectUrl = URL.createObjectURL(file);
+      usingSavedBlob = true;
+      bgm.src = savedObjectUrl;
+      bgm.loop = true;
+      bgm.muted = muted;
+      const cleanName = file.name.replace(/\.[^/.]+$/, '');
+      setStatus(cleanName, file.name);
+      if (!paused) {
+        await bgm.play();
+      }
+      const saved = await TrackStore.save(file);
+      if (saved) {
+        showMessage(`Saved "${file.name}" permanently in this browser`);
+      } else {
+        showMessage(`Playing "${file.name}"`);
+      }
+    } catch (_) {
+      showMessage('Could not play the selected audio file');
+    }
+  }
+
+  function setPaused(isPaused) {
+    if (isPaused) {
+      bgm.pause();
+    } else if (!muted) {
+      bgm.play().catch(() => {});
+    }
+  }
+
+  function toggleMute() {
+    muted = !muted;
+    bgm.muted = muted;
+    if (!muted && !paused && bgm.paused) {
+      bgm.play().catch(() => {});
+    }
+    updateMuteUi();
+  }
+
+  return {
+    startOnUserGesture,
+    saveAndPlayFile,
+    setPaused,
+    toggleMute,
+  };
+})();
+
+muteBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  AudioEngine.toggleMute();
+});
+
+loadAudioBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  audioFileInput.click();
+});
+
+audioFileInput.addEventListener('change', (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (file) AudioEngine.saveAndPlayFile(file);
+  audioFileInput.value = '';
+});
+
+// Drag-and-drop support to permanently store the MP3 in this browser
+let dragDepth = 0;
+addEventListener('dragenter', (e) => {
+  if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {
+    dragDepth++;
+    dropOverlay.classList.add('active');
+  }
+});
+addEventListener('dragover', (e) => {
+  if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {
+    e.preventDefault();
+  }
+});
+addEventListener('dragleave', () => {
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) dropOverlay.classList.remove('active');
+});
+addEventListener('drop', (e) => {
+  dragDepth = 0;
+  dropOverlay.classList.remove('active');
+  const files = e.dataTransfer && e.dataTransfer.files;
+  if (files && files.length > 0) {
+    e.preventDefault();
+    AudioEngine.saveAndPlayFile(files[0]);
+  }
+});
+
+addEventListener('keydown', e => {
+  if (e.key === ' ') {
+    paused = !paused;
+    e.preventDefault();
+    if (started) AudioEngine.setPaused(paused);
+  }
+});
 
 // --- start gate ---
 const startBtn = document.getElementById('startBtn');
@@ -328,6 +678,9 @@ function startExperience() {
   if (started) return;
   started = true;
   startBtn.classList.add('hide');
+  audioBar.classList.add('visible');
+  // Start/resume audio right on user gesture
+  AudioEngine.startOnUserGesture();
   // Build geometry + upload buffers now (keeps the button responsive first)
   buildScene();
   B = { pts: buf(PTS), hair: buf(HAIR), conn: buf(CONN) };
